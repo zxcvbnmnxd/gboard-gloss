@@ -57,6 +57,8 @@ public class SettingsActivity extends Activity {
       sp.edit().putInt(Prefs.HIDE_BUTTON_OFFSET, (int) v).apply();
       hoLabel.setText("收起按钮距右边缘（dp）：" + (int) v);
     });
+    bind(R.id.clipboard_hide, Prefs.CLIPBOARD_HIDE, true);
+    bind(R.id.clipboard_vertical, Prefs.CLIPBOARD_VERTICAL, false);
     bind(R.id.complete, Prefs.COMPLETE, true);
     findViewById(R.id.pick_apps).setOnClickListener(v ->
         startActivity(new Intent(this, AppPickerActivity.class)));

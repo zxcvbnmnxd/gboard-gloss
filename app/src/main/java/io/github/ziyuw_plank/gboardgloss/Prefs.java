@@ -29,5 +29,9 @@ public final class Prefs {
   public static final String COMPLETE_EN_ONLY = "complete_en_only_v2";
   /** Personal word list: "word\tcount" lines of identifiers committed in the selected editors. */
   public static final String LEARNED_WORDS = "learned_words";
+  /** Hide Gboard's clipboard suggestion strip. */
+  public static final String CLIPBOARD_HIDE = "clipboard_hide";
+  /** Lay the clipboard suggestion strip out vertically. */
+  public static final String CLIPBOARD_VERTICAL = "clipboard_vertical";
   public static final String DEFAULT_COMPLETE_APPS = "bin.mt.plus";
 }
