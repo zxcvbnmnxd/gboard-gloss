@@ -5,6 +5,7 @@ import android.view.ViewGroup;
 import android.view.inputmethod.InputConnection;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -17,11 +18,11 @@ import de.robv.android.xposed.XposedHelpers;
  * commit that gloss to the editor instead of a plain period. Otherwise the original key behavior
  * is left untouched.
  *
- * <p>Gboard soft-key symbol events do NOT flow through {@code onKeyDown}/{@code onKeyUp} (that path
- * only serves the hard keyboard). They are dispatched to the internal
- * {@code AbstractIme.ab(Lqey)} action entry, where {@code Lqey.e} holds the typed data,
- * {@code Lqey.d} the action enum and {@code Lqey.c} the key code. We hook that entry first; the
- * service-level {@code onKeyDown} stays as a hardware-keyboard fallback.
+ * <p>Gboard soft-key taps do not reach {@code onKeyDown}/{@code onKeyUp} on recent builds, so the
+ * primary hook is {@code SoftKeyView.onTouchEvent}: it reads the live soft-key event via
+ * {@code SoftKeyView.h()}, where {@code Lqey.e} holds the typed data and {@code Lqey.c} the key
+ * code. Older builds dispatch through {@code AbstractIme.ab(Lqey)} and hard keyboards through
+ * {@code onKeyDown}; both stay installed as fallbacks.
  */
 final class PeriodCommit {
   private static final String ABSTRACT_IME =
@@ -38,8 +39,72 @@ final class PeriodCommit {
 
   /** Install all dispatch hooks: internal soft-key action entry + service hard-key fallback. */
   static void install(Class<?> imeCls) {
+    hookSoftKeyTouch();
     hookActionEntry(imeCls);
     hookServiceKey(imeCls);
+  }
+
+  /** Primary path: intercept the soft key touch and commit the gloss instead of the period. */
+  private static void hookSoftKeyTouch() {
+    Class<?> softKey = Hook.softKeyCls;
+    if (softKey == null) return;
+    Method getter = null;
+    for (java.lang.reflect.Method m : softKey.getDeclaredMethods()) {
+      if (m.getName().equals("h") && m.getParameterCount() == 0) { m.setAccessible(true); getter = m; break; }
+    }
+    if (getter == null) { Hook.log("SoftKeyView.h() not found; touch commit off"); return; }
+    softKeyEventGetter = getter;
+    try {
+      XposedHelpers.findAndHookMethod(softKey, "onTouchEvent", android.view.MotionEvent.class,
+          new XC_MethodHook() {
+            @Override protected void beforeHookedMethod(MethodHookParam p) {
+              try {
+                if (tryCommitSoftKey((View) p.thisObject)) p.setResult(true);
+              } catch (Throwable t) {
+                if (keyLogs > 0) { keyLogs--; Hook.log("softkey touch err " + t); }
+              }
+            }
+          });
+      Hook.log("hook installed: SoftKeyView.onTouchEvent (period commit)");
+    } catch (Throwable t) {
+      Hook.log("hook fail SoftKeyView.onTouchEvent " + t);
+    }
+  }
+
+  private static Method softKeyEventGetter;
+  private static Field softKeyEventData, softKeyEventCode;
+
+  /** Read {@code v.h()} → soft-key event, and commit the pending gloss when it is a period tap. */
+  private static boolean tryCommitSoftKey(View v) {
+    if (!Hook.prefs.getBoolean(Prefs.PERIOD_COMMIT, true)) return false;
+    String gloss = pendingGloss;
+    if (gloss == null || gloss.isEmpty()) return false;
+    Object ev = null;
+    try { ev = softKeyEventGetter.invoke(v); } catch (Throwable ignored) {}
+    if (ev == null) return false;
+    if (softKeyEventData == null) {
+      softKeyEventData = field(ev.getClass(), "e");
+      softKeyEventCode = field(ev.getClass(), "c");
+    }
+    Object data = readEvent(ev, softKeyEventData);
+    Object codeObj = readEvent(ev, softKeyEventCode);
+    String s = data == null ? "" : data.toString().trim();
+    int code = codeObj instanceof Integer ? (Integer) codeObj : -1;
+    boolean isPeriod = PERIOD.equals(s) || "。".equals(s) || code == android.view.KeyEvent.KEYCODE_PERIOD;
+    if (!isPeriod) {
+      if (keyLogs > 0) {
+        keyLogs--;
+        Hook.log("softkey skip data=[" + s + "] code=" + code + " cls=" + ev.getClass().getSimpleName());
+      }
+      return false;
+    }
+
+    InputConnection ic = Hook.ims != null ? Hook.ims.getCurrentInputConnection() : null;
+    if (ic == null) return false;
+    ic.commitText(gloss, 1);
+    pendingGloss = null;
+    Hook.log("softkey commit gloss → " + gloss);
+    return true;
   }
 
   /** Hook {@code AbstractIme.ab(Lqey)}: the unified soft-key action entry. */
