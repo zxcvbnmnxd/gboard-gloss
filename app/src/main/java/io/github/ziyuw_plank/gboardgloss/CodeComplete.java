@@ -51,10 +51,14 @@ final class CodeComplete {
   static void onStartInputView(InputMethodService s) {
     if (s == null) return;
     ims = s;
-    if (!Hook.prefs.getBoolean(Prefs.COMPLETE, false)) { hide(); return; }
+    boolean on = Hook.prefs.getBoolean(Prefs.COMPLETE, true);
     EditorInfo ei = s.getCurrentInputEditorInfo();
     String pkg = ei == null ? null : ei.packageName;
-    if (pkg == null || !apps(s).contains(pkg)) { hide(); return; }
+    boolean wanted = pkg != null && apps(s).contains(pkg);
+    Hook.log("complete check on=" + on + " pkg=" + pkg + " wanted=" + wanted
+        + " apps=" + apps(s));
+    if (!on) { hide(); return; }
+    if (!wanted) { hide(); return; }
     loadWords();
     hookIc(s);
     refresh(s.getCurrentInputConnection());
@@ -116,7 +120,7 @@ final class CodeComplete {
 
   /** Read the word before the cursor, list matches, and update the strip. */
   static void refresh(InputConnection ic) {
-    if (ic == null || !Hook.prefs.getBoolean(Prefs.COMPLETE, false)) { hide(); return; }
+    if (ic == null || !Hook.prefs.getBoolean(Prefs.COMPLETE, true)) { hide(); return; }
     String before;
     try {
       CharSequence cs = ic.getTextBeforeCursor(MAX_BEFORE, 0);
