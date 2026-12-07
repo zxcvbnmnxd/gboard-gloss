@@ -65,6 +65,7 @@ public class Hook implements IXposedHookLoadPackage, IXposedHookZygoteInit {
   static String lastUserGlossary;
 
   static final Dictionary.Opener OPENER = Hook::openAsset;
+  static InputMethodService ims;
 
   static void log(String s) { XposedBridge.log("[gloss] " + s); }
 
@@ -145,8 +146,11 @@ public class Hook implements IXposedHookLoadPackage, IXposedHookZygoteInit {
       XposedHelpers.findAndHookMethod(InputMethodService.class, "onCreate", new XC_MethodHook() {
         @Override protected void afterHookedMethod(MethodHookParam p) {
           try {
+            ims = (InputMethodService) p.thisObject;
             log("IME onCreate: " + p.thisObject.getClass().getName());
             hookImeClass(p.thisObject.getClass());
+            PeriodCommit.install(p.thisObject.getClass());
+            HideButton.install(p.thisObject.getClass());
           } catch (Throwable t) { log("ime.onCreate " + t); }
         }
       });
@@ -204,7 +208,12 @@ public class Hook implements IXposedHookLoadPackage, IXposedHookZygoteInit {
     if (!hookedIme.add(c)) return;
     XC_MethodHook h = new XC_MethodHook() {
       @Override protected void afterHookedMethod(MethodHookParam p) {
-        try { showBanner((InputMethodService) p.thisObject); }
+        try {
+          ims = (InputMethodService) p.thisObject;
+          View decor = ims.getWindow() == null ? null : ims.getWindow().getDecorView();
+          PeriodCommit.harvest(decor);
+          showBanner(ims);
+        }
         catch (Throwable t) { log("banner " + t); }
       }
     };
@@ -542,6 +551,7 @@ public class Hook implements IXposedHookLoadPackage, IXposedHookZygoteInit {
       if (logBudget > 0) logBudget--;
       log("bind '" + word + "' → " + v.getTag(R.id.gloss_text));
     }
+    PeriodCommit.harvest(v.getRootView());
     v.invalidate();
   }
 
@@ -551,6 +561,7 @@ public class Hook implements IXposedHookLoadPackage, IXposedHookZygoteInit {
       v.setTag(R.id.gloss_text, null);
       v.invalidate();
     }
+    PeriodCommit.harvest(v.getRootView());
   }
 
   /** Soft secondary label: ~60% alpha, theme grey, slight tracking, 1 line. */

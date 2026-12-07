@@ -3,4 +3,5 @@
   <item name="gloss_is_candidate" type="id"/>
   <item name="gloss_word" type="id"/>
   <item name="gloss_text" type="id"/>
+  <item name="gloss_hide_btn" type="id"/>
 </resources>

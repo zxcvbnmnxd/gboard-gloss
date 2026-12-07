@@ -47,6 +47,8 @@ public class SettingsActivity extends Activity {
     bind(R.id.banner, Prefs.BANNER, true);
     bind(R.id.online, Prefs.ONLINE, false);
     bind(R.id.debug, Prefs.DEBUG, false);
+    bind(R.id.period_commit, Prefs.PERIOD_COMMIT, true);
+    bind(R.id.hide_button, Prefs.HIDE_BUTTON, true);
     bind(R.id.mt, Prefs.MT, true);
     bind(R.id.wifi_only, Prefs.WIFI_ONLY, true);
     findViewById(R.id.mt_download).setOnClickListener(v -> downloadModels());

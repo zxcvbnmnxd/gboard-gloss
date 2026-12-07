@@ -9,6 +9,8 @@
       <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/banner" android:text="显示注入提示（键盘底部）" android:layout_width="match_parent" android:layout_height="wrap_content"/>
       <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/online" android:text="在线补全（离线未命中时，默认关）" android:layout_width="match_parent" android:layout_height="wrap_content"/>
       <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/debug" android:text="调试模式（在 LSPosed 日志记录候选词）" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+      <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/period_commit" android:text="句号键上屏候选译文" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+      <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/hide_button" android:text="工具栏右侧显示收起键盘按钮" android:layout_width="match_parent" android:layout_height="wrap_content"/>
     </LinearLayout>
   </com.google.android.material.card.MaterialCardView>
   <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content" app:contentPadding="20dp" android:layout_marginBottom="12dp">

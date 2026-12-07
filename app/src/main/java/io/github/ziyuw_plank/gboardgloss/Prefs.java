@@ -15,4 +15,8 @@ public final class Prefs {
   public static final String WIFI_ONLY = "wifi_only";
   public static final String MT_STATUS = "mt_status";
   public static final String MT_STATUS_AT = "mt_status_at";
+  /** Pressing the period key commits the pending candidate's gloss (translation). */
+  public static final String PERIOD_COMMIT = "period_commit";
+  /** Show a hide-keyboard button at the right end of the Gboard access-point strip. */
+  public static final String HIDE_BUTTON = "hide_button";
 }
