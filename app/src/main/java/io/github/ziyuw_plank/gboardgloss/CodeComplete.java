@@ -182,6 +182,13 @@ final class CodeComplete {
     }
     prefixLen = typed;
     if (bar == null || bar.getParent() != anchor) build(anchor);
+    fill(hits);
+    try { bar.bringToFront(); } catch (Throwable ignored) {}
+    watch(decor);
+  }
+
+  private static void fill(List<String> hits) {
+    if (bar == null) return;
     row.removeAllViews();
     int n = Math.min(MAX_SHOWN, hits.size());
     for (int i = 0; i < n; i++) {
@@ -192,10 +199,41 @@ final class CodeComplete {
       }
     }
     if (row.getChildCount() == 0) { hide(); return; }
+    lastHits = hits;
     bar.setVisibility(View.VISIBLE);
   }
 
+  private static View watchedDecor;
+  private static long lastWatch;
+  private static List<String> lastHits;
+
+  /** Gboard rebuilds its input view; re-attach the strip after any layout loss. */
+  private static void watch(View decor) {
+    if (decor == watchedDecor) return;
+    watchedDecor = decor;
+    try {
+      decor.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - lastWatch < 150) return;
+        lastWatch = now;
+        if (lastHits == null || lastHits.isEmpty()) return;
+        try {
+          ViewGroup anchor = findAnchor(decor);
+          if (anchor == null) return;
+          if (bar == null || bar.getParent() != anchor) {
+            build(anchor);
+            fill(lastHits);
+          }
+          bar.bringToFront();
+        } catch (Throwable ignored) {}
+      });
+    } catch (Throwable t) {
+      Hook.log("complete watch " + t);
+    }
+  }
+
   private static void hide() {
+    lastHits = null;
     if (bar != null) {
       bar.setVisibility(View.GONE);
       row.removeAllViews();
