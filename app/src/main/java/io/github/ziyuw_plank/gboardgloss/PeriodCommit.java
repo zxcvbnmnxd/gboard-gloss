@@ -59,7 +59,7 @@ final class PeriodCommit {
           new XC_MethodHook() {
             @Override protected void beforeHookedMethod(MethodHookParam p) {
               try {
-                if (tryCommitSoftKey((View) p.thisObject)) p.setResult(true);
+                if (tryCommitSoftKey((View) p.thisObject, (android.view.MotionEvent) p.args[0])) p.setResult(true);
               } catch (Throwable t) {
                 if (keyLogs > 0) { keyLogs--; Hook.log("softkey touch err " + t); }
               }
@@ -73,9 +73,22 @@ final class PeriodCommit {
 
   private static Method softKeyEventGetter;
   private static Field softKeyEventData, softKeyEventCode;
+  /** Set while the gloss commit owns a touch sequence, so the period never reaches Gboard. */
+  private static View consumingSoftKey;
 
   /** Read {@code v.h()} → soft-key event, and commit the pending gloss when it is a period tap. */
-  private static boolean tryCommitSoftKey(View v) {
+  private static boolean tryCommitSoftKey(View v, android.view.MotionEvent e) {
+    int action = e.getActionMasked();
+    if (action == android.view.MotionEvent.ACTION_UP
+        || action == android.view.MotionEvent.ACTION_CANCEL) {
+      if (consumingSoftKey == v) {
+        consumingSoftKey = null;
+        return true;
+      }
+      return false;
+    }
+    if (action != android.view.MotionEvent.ACTION_DOWN) return false;
+    consumingSoftKey = null;
     if (!Hook.prefs.getBoolean(Prefs.PERIOD_COMMIT, true)) return false;
     String gloss = pendingGloss;
     if (gloss == null || gloss.isEmpty()) return false;
@@ -103,6 +116,7 @@ final class PeriodCommit {
     if (ic == null) return false;
     ic.commitText(gloss, 1);
     pendingGloss = null;
+    consumingSoftKey = v;
     Hook.log("softkey commit gloss → " + gloss);
     return true;
   }
