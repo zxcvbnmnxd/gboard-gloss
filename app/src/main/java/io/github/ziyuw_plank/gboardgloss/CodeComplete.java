@@ -57,8 +57,8 @@ final class CodeComplete {
         + " apps=" + apps(s));
     if (!on) { hide(); return; }
     if (!wanted) { hide(); return; }
-    if (enOnly() && !englishKeyboard()) { hide(); return; }
     loadWords();
+    if (enOnly() && !englishKeyboard()) { hide(); return; }
     refresh(s.getCurrentInputConnection());
   }
 

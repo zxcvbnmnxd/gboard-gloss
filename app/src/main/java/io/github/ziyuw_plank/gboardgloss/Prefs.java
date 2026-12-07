@@ -26,6 +26,6 @@ public final class Prefs {
   /** Comma-separated package names that get code completion. */
   public static final String COMPLETE_APPS = "complete_apps";
   /** Only show completions while the keyboard subtype is English. */
-  public static final String COMPLETE_EN_ONLY = "complete_en_only";
+  public static final String COMPLETE_EN_ONLY = "complete_en_only_v2";
   public static final String DEFAULT_COMPLETE_APPS = "bin.mt.plus";
 }
