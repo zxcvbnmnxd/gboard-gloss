@@ -59,9 +59,10 @@ final class HideButton {
       }
     } catch (Throwable ignored) {}
     if (decor == null) return;
-    decor.post(() -> {
+    final View decorFinal = decor;
+    decorFinal.post(() -> {
       try {
-        final ViewGroup bar = findBar(decor);
+        final ViewGroup bar = findBar(decorFinal);
         if (bar == null) return;
         View existing = bar.findViewWithTag(Hook.ME + ".hide");
         if (existing != null) {
