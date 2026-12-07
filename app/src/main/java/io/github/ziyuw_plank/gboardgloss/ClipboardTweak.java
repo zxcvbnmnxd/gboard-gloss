@@ -55,16 +55,55 @@ final class ClipboardTweak {
     }
   }
 
-  /** The clipboard panel is a support-v7 RecyclerView with a GridLayoutManager. */
+  /** The clipboard panel is a support-v7 RecyclerView; force it to one vertical column. */
   private static void oneColumn(View decor) {
     if (!Hook.prefs.getBoolean(Prefs.CLIPBOARD_ONE_COLUMN, false)) return;
-    View rv = findClassEndsWith(decor, "RecyclerView");
+    View rv = findClipboardRv(decor);
     if (rv == null || rv.getVisibility() != View.VISIBLE || rv.getWidth() == 0) return;
     try {
       Object lm = rv.getClass().getMethod("getLayoutManager").invoke(rv);
-      if (lm == null || !lm.getClass().getName().contains("GridLayoutManager")) return;
-      lm.getClass().getMethod("setSpanCount", int.class).invoke(lm, 1);
-    } catch (Throwable ignored) {}
+      if (lm == null) return;
+      String lmn = lm.getClass().getName();
+      if (lmn.contains("GridLayoutManager")) {
+        lm.getClass().getMethod("setSpanCount", int.class).invoke(lm, 1);
+        return;
+      }
+      if (lmn.contains("LinearLayoutManager")) return;
+      ClassLoader cl = rv.getClass().getClassLoader();
+      Class<?> lmc = Class.forName("android.support.v7.widget.LinearLayoutManager", false, cl);
+      Object newLm = lmc.getConstructor(android.content.Context.class, int.class, boolean.class)
+          .newInstance(rv.getContext(), LinearLayout.VERTICAL, false);
+      Class<?> lmBase = Class.forName("android.support.v7.widget.RecyclerView$LayoutManager", false, cl);
+      rv.getClass().getMethod("setLayoutManager", lmBase).invoke(rv, newLm);
+      if (clipLogs > 0) { clipLogs--; Hook.log("clipboard list -> linear (" + lmn + ")"); }
+    } catch (Throwable t) {
+      if (clipLogs > 0) { clipLogs--; Hook.log("clipboard column err " + t); }
+    }
+  }
+
+  private static int clipLogs = 5;
+
+  /** Prefer a RecyclerView whose ancestor chain mentions the clipboard panel. */
+  private static View findClipboardRv(View decor) {
+    View plain = null;
+    java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
+    q.add(decor);
+    while (!q.isEmpty()) {
+      View v = q.poll();
+      if (!(v instanceof ViewGroup)) continue;
+      ViewGroup g = (ViewGroup) v;
+      String cn = g.getClass().getName();
+      boolean clip = cn.toLowerCase().contains("clipboard");
+      for (int i = 0; i < g.getChildCount(); i++) {
+        View c = g.getChildAt(i);
+        if (c.getClass().getName().contains("RecyclerView")) {
+          if (clip) return c;
+          if (plain == null && c.isShown()) plain = c;
+        }
+        q.add(c);
+      }
+    }
+    return plain;
   }
 
   private static View findClassEndsWith(View v, String name) {
