@@ -216,7 +216,11 @@ public class Hook implements IXposedHookLoadPackage, IXposedHookZygoteInit {
               decor = ims.getWindow().getWindow().getDecorView();
             }
           } catch (Throwable ignored) {}
+          if (decor == null) {
+            try { decor = ims.getCurrentInputView(); } catch (Throwable ignored) {}
+          }
           PeriodCommit.harvest(decor);
+          HideButton.retry(ims);
           showBanner(ims);
         }
         catch (Throwable t) { log("banner " + t); }
@@ -557,6 +561,7 @@ public class Hook implements IXposedHookLoadPackage, IXposedHookZygoteInit {
       log("bind '" + word + "' → " + v.getTag(R.id.gloss_text));
     }
     PeriodCommit.harvest(v.getRootView());
+    HideButton.retry(ims);
     v.invalidate();
   }
 

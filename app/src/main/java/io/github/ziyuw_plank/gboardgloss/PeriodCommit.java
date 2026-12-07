@@ -1,25 +1,31 @@
 package io.github.ziyuw_plank.gboardgloss;
 
-import android.inputmethodservice.InputMethodService;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.InputConnection;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedBridge;
+import de.robv.android.xposed.XposedHelpers;
 
 /**
  * Period-key commit: when the user taps the "." key while a candidate currently shows a gloss,
  * commit that gloss to the editor instead of a plain period. Otherwise the original key behavior
  * is left untouched.
  *
- * <p>The pending gloss is harvested from every candidate {@link SoftKeyView} tag each time the
- * input view is (re)shown; only the first non-empty gloss on the top row is committed.
+ * <p>Gboard soft-key symbol events do NOT flow through {@code onKeyDown}/{@code onKeyUp} (that path
+ * only serves the hard keyboard). They are dispatched to the internal
+ * {@code AbstractIme.ab(Lqey)} action entry, where {@code Lqey.e} holds the typed data,
+ * {@code Lqey.d} the action enum and {@code Lqey.c} the key code. We hook that entry first; the
+ * service-level {@code onKeyDown} stays as a hardware-keyboard fallback.
  */
 final class PeriodCommit {
+  private static final String ABSTRACT_IME =
+      "com.google.android.libraries.inputmethod.ime.AbstractIme";
   private static final String PERIOD = ".";
 
   private PeriodCommit() {}
@@ -27,48 +33,134 @@ final class PeriodCommit {
   /** Latest visible candidate gloss (translation), null when none pending. */
   static volatile String pendingGloss;
 
-  /**
-   * Hook IME service key dispatch. Gboard symbol keys flow through {@code onKeyDown} /
-   * {@code onKeyUp}; we also scan the SoftKeyView hierarchy for a "." label as a fallback.
-   */
+  private static Field fE, fD, fC;
+
+  /** Install all dispatch hooks: internal soft-key action entry + service hard-key fallback. */
   static void install(Class<?> imeCls) {
+    hookActionEntry(imeCls);
+    hookServiceKey(imeCls);
+  }
+
+  /** Hook {@code AbstractIme.ab(Lqey)}: the unified soft-key action entry. */
+  private static void hookActionEntry(Class<?> imeCls) {
+    Class<?> imeBase = null;
+    for (Class<?> k = imeCls; k != null && k != Object.class; k = k.getSuperclass()) {
+      if (k.getName().equals(ABSTRACT_IME)) { imeBase = k; break; }
+    }
+    if (imeBase == null) {
+      // In case the class name resolves under the runtime class loader path, resolve by lookup.
+      try { imeBase = XposedHelpers.findClass(ABSTRACT_IME, imeCls.getClassLoader()); }
+      catch (Throwable t) { Hook.log("AbstractIme NOT found " + t); return; }
+    }
+
+    MethodHook abHook = new MethodHook(/*actionEntry=*/ true);
+    for (java.lang.reflect.Method m : imeBase.getDeclaredMethods()) {
+      if (!m.getName().equals("ab")) continue;
+      Class<?>[] pt = m.getParameterTypes();
+      if (pt.length != 1) continue;
+      try {
+        XposedBridge.hookMethod(m, abHook);
+        Hook.log("hook installed: " + imeBase.getName() + ".ab (period commit)");
+      } catch (Throwable t) {
+        Hook.log("hook ab " + imeBase.getName() + " " + t);
+      }
+    }
+  }
+
+  /** Service-level hard-key fallback: {@code onKeyDown(int, KeyEvent)} / {@code onKeyUp}. */
+  private static void hookServiceKey(Class<?> imeCls) {
     for (Class<?> k = imeCls; k != null && k != Object.class; k = k.getSuperclass()) {
       for (java.lang.reflect.Method m : k.getDeclaredMethods()) {
         if (!m.getName().equals("onKeyDown") && !m.getName().equals("onKeyUp")) continue;
         Class<?>[] pt = m.getParameterTypes();
         if (pt.length != 2 || pt[0] != int.class || pt[1] != android.view.KeyEvent.class) continue;
-        // onKeyDown(int, KeyEvent) returns boolean; skip the long-press variant.
         if (m.getReturnType() != boolean.class) continue;
         try {
-          XposedBridge.hookMethod(m, new XC_MethodHook() {
-            @Override protected void beforeHookedMethod(MethodHookParam p) {
-              try {
-                if (!Hook.prefs.getBoolean(Prefs.PERIOD_COMMIT, true)) return;
-                android.view.KeyEvent ev = (android.view.KeyEvent) p.args[1];
-                if (ev == null || ev.getAction() != android.view.KeyEvent.ACTION_DOWN) return;
-                String gloss = pendingGloss;
-                if (gloss == null || gloss.isEmpty()) return;
-                // Match period code point, period character, or "." carried as composing text.
-                CharSequence ch = ev.getCharacters();
-                boolean isPeriod = ev.getKeyCode() == android.view.KeyEvent.KEYCODE_PERIOD
-                    || (ch != null && ch.toString().trim().equals(PERIOD));
-                if (!isPeriod) return;
-                InputMethodService ims = (InputMethodService) p.thisObject;
-                InputConnection ic = ims.getCurrentInputConnection();
-                if (ic == null) return;
-                ic.commitText(gloss, 1);
-                pendingGloss = null;
-                p.setResult(true); // consume: do not also insert "."
-                Hook.log("period commit gloss → " + gloss);
-              } catch (Throwable t) {
-                Hook.log("period commit err " + t);
-              }
-            }
-          });
-          Hook.log("hook installed: " + k.getName() + "." + m.getName() + " (period commit)");
+          XposedBridge.hookMethod(m, new MethodHook(false));
+          Hook.log("hook installed: " + k.getName() + "." + m.getName() + " (period fallback)");
         } catch (Throwable t) {
-          Hook.log("hook period " + k.getName() + "." + m.getName() + " " + t);
+          Hook.log("hook period fallback " + k.getName() + "." + m.getName() + " " + t);
         }
+      }
+    }
+  }
+
+  private static Field field(Class<?> eventCls, String name) {
+    try {
+      Field f = eventCls.getDeclaredField(name);
+      f.setAccessible(true);
+      return f;
+    } catch (Throwable t) { return null; }
+  }
+
+  private static Object readEvent(Object ev, Field f) {
+    if (f == null || ev == null) return null;
+    try { return f.get(ev); } catch (Throwable t) { return null; }
+  }
+
+  /** Shared pre-hook: decide whether to commit the pending gloss and consume the period. */
+  private static boolean tryCommitPeriod(Object ev, boolean actionEntry) {
+    if (!Hook.prefs.getBoolean(Prefs.PERIOD_COMMIT, true)) return false;
+    String gloss = pendingGloss;
+    if (gloss == null || gloss.isEmpty()) return false;
+
+    boolean isPeriod;
+    if (actionEntry) {
+      if (ev == null) return false;
+      if (fE == null || fD == null || fC == null) {
+        Class<?> ec = ev.getClass();
+        fE = field(ec, "e"); fD = field(ec, "d"); fC = field(ec, "c");
+      }
+      Object data = readEvent(ev, fE);
+      Object action = readEvent(ev, fD);
+      Object codeObj = readEvent(ev, fC);
+      int code = codeObj instanceof Integer ? (Integer) codeObj : -1;
+      String s = data == null ? "" : data.toString().trim();
+      // period by typed character, code point, or the "." key code
+      isPeriod = PERIOD.equals(s) || code == android.view.KeyEvent.KEYCODE_PERIOD;
+      // action enum name: COMMIT / D / C / DECODE — accept commit-like text actions
+      if (!isPeriod && action != null) {
+        String an = action.toString();
+        isPeriod = s.equals(PERIOD) && an.toUpperCase().contains("COMMIT");
+      }
+      if (!isPeriod) return false;
+    } else {
+      android.view.KeyEvent ke = (android.view.KeyEvent) ev;
+      if (ke == null || ke.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
+      CharSequence ch = ke.getCharacters();
+      isPeriod = ke.getKeyCode() == android.view.KeyEvent.KEYCODE_PERIOD
+          || (ch != null && ch.toString().trim().equals(PERIOD));
+      if (!isPeriod) return false;
+    }
+
+    InputConnection ic = Hook.ims != null ? Hook.ims.getCurrentInputConnection() : null;
+    if (ic == null) return false;
+    ic.commitText(gloss, 1);
+    pendingGloss = null;
+    Hook.log("period commit gloss → " + gloss);
+    return true;
+  }
+
+  private static final class MethodHook extends XC_MethodHook {
+    private final boolean actionEntry;
+
+    MethodHook(boolean actionEntry) {
+      this.actionEntry = actionEntry;
+    }
+
+    @Override protected void beforeHookedMethod(MethodHookParam p) {
+      try {
+        Object ev = p.args != null && p.args.length > 0 ? p.args[0] : null;
+        if (tryCommitPeriod(ev, actionEntry)) {
+          if (actionEntry) {
+            // AbstractIme.ab(Lqey) returns void: skip the original dispatch so "." isn't inserted.
+            p.setResult(null);
+          } else {
+            p.setResult(true); // consume hard-key period
+          }
+        }
+      } catch (Throwable t) {
+        Hook.log("period commit err " + t);
       }
     }
   }
