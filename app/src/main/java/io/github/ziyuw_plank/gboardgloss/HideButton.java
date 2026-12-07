@@ -89,6 +89,7 @@ final class HideButton {
   }
 
   private static boolean place(ViewGroup bar, InputMethodService ims) {
+    try { Hook.prefs.reload(); } catch (Throwable ignored) {}
     ViewParent parent = bar.getParent();
     if (!(parent instanceof FrameLayout)) return false;
     FrameLayout host = (FrameLayout) parent;

@@ -58,7 +58,7 @@ public class SettingsActivity extends Activity {
       hoLabel.setText("收起按钮距右边缘（dp）：" + (int) v);
     });
     bind(R.id.complete, Prefs.COMPLETE, true);
-    bind(R.id.complete_en, Prefs.COMPLETE_EN_ONLY, true);
+    bind(R.id.complete_en, Prefs.COMPLETE_EN_ONLY, false);
     findViewById(R.id.pick_apps).setOnClickListener(v ->
         startActivity(new Intent(this, AppPickerActivity.class)));
     bind(R.id.mt, Prefs.MT, true);

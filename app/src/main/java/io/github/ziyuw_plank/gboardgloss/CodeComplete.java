@@ -66,7 +66,7 @@ final class CodeComplete {
 
   /** Optional: only show completions while the active keyboard subtype is English. */
   private static boolean enOnly() {
-    return Hook.prefs.getBoolean(Prefs.COMPLETE_EN_ONLY, true);
+    return Hook.prefs.getBoolean(Prefs.COMPLETE_EN_ONLY, false);
   }
 
   private static boolean englishKeyboard() {
@@ -79,6 +79,10 @@ final class CodeComplete {
       if (st == null) return true;
       String tag = st.getLanguageTag();
       if (tag == null) tag = st.getLocale();
+      if (tag != null && !tag.equals(lastTag)) {
+        lastTag = tag;
+        Hook.log("complete subtype tag=" + tag);
+      }
       return tag != null && tag.toLowerCase(java.util.Locale.ROOT).startsWith("en");
     } catch (Throwable t) {
       return true;
@@ -170,6 +174,7 @@ final class CodeComplete {
   }
 
   private static int refreshLogs = 12;
+  private static String lastTag;
 
   private static List<String> match(String prefix) {
     List<String> out = new ArrayList<>();
