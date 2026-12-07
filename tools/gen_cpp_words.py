@@ -71,6 +71,34 @@ def scan(root, out):
                     out.add(word)
 
 
+CLIB_PATTERNS = [
+    re.compile(r"\b([a-z][a-z0-9_]{2,})\s*\("),
+    re.compile(r"\btypedef\s+[^;{}\n]+?\s+([A-Za-z_]\w*)\s*;"),
+]
+
+
+def scan_c(root, out):
+    for dirpath, _, files in os.walk(root):
+        if "c++" in dirpath:
+            continue
+        for name in files:
+            if not name.endswith(".h"):
+                continue
+            path = os.path.join(dirpath, name)
+            try:
+                text = open(path, encoding="utf-8", errors="ignore").read()
+            except OSError:
+                continue
+            for pat in CLIB_PATTERNS:
+                for m in pat.finditer(text):
+                    word = m.group(1)
+                    if len(word) < 3 or len(word) > 32:
+                        continue
+                    if word.startswith("_") or word in STOP or word in REJECT:
+                        continue
+                    out.add(word)
+
+
 def main():
     if len(sys.argv) < 2:
         print(__doc__)
@@ -78,10 +106,12 @@ def main():
     ndk = sys.argv[1]
     out_path = sys.argv[2] if len(sys.argv) > 2 else "app/src/main/assets/cpp_words.tsv"
     roots = []
+    clibs = []
     for prebuilt in os.listdir(os.path.join(ndk, "toolchains", "llvm", "prebuilt")):
         base = os.path.join(ndk, "toolchains", "llvm", "prebuilt", prebuilt, "sysroot", "usr", "include")
         if os.path.isdir(os.path.join(base, "c++", "v1")):
             roots.append(os.path.join(base, "c++", "v1"))
+            clibs.append(base)
             break
     if not roots:
         print("libc++ headers not found under", ndk)
@@ -89,6 +119,9 @@ def main():
     words = set(KEYWORDS)
     for r in roots:
         scan(r, words)
+    # C library function names (sleep, printf, strstr, ...) live in the sysroot headers.
+    for r in clibs:
+        scan_c(r, words)
     lines = sorted(w for w in words if w and not w.startswith("_"))
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as f:

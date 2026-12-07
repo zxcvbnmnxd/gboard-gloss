@@ -11,6 +11,7 @@ import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
+import android.widget.PopupWindow;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -25,20 +26,19 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Word-level C++ completion drawn as a strip on top of the IME window.
+ * Word-level C++ completion drawn in a popup above the IME window.
  *
  * <p>Enabled only for editors picked in settings. The word list is built from NDK libc++
  * headers by {@code tools/gen_cpp_words.py}. Typing reads the text before the cursor through
  * the live {@link InputConnection}; tapping a suggestion replaces the typed prefix.
  */
 final class CodeComplete {
-  private static final String TAG = Hook.ME + ".complete";
   private static final int MAX_SHOWN = 6;
   private static final int MAX_BEFORE = 48;
   private static final int LOOKAHEAD = 200;
 
   private static List<String> words;
-  private static ViewGroup bar;
+  private static PopupWindow popup;
   private static LinearLayout row;
   private static InputMethodService ims;
   private static int prefixLen;
@@ -146,19 +146,6 @@ final class CodeComplete {
     show(hits, prefix.length());
   }
 
-  /** Nearest FrameLayout that hosts the IME input view: DecorView ignores foreign children. */
-  private static ViewGroup findAnchor(View v) {
-    if (!(v instanceof ViewGroup)) return null;
-    ViewGroup g = (ViewGroup) v;
-    for (int i = 0; i < g.getChildCount(); i++) {
-      View c = g.getChildAt(i);
-      if (c.getClass().getName().contains("InputView") && g instanceof FrameLayout) return g;
-      ViewGroup r = findAnchor(c);
-      if (r != null) return r;
-    }
-    return null;
-  }
-
   private static int refreshLogs = 12;
 
   private static List<String> match(String prefix) {
@@ -186,13 +173,8 @@ final class CodeComplete {
     View decor;
     try { decor = ims.getWindow().getWindow().getDecorView(); } catch (Throwable t) { return; }
     if (decor == null) return;
-    ViewGroup root = findAnchor(decor);
-    if (root == null) {
-      if (refreshLogs-- > 0) Hook.log("complete no anchor under decor");
-      return;
-    }
     prefixLen = typed;
-    if (bar == null || bar.getParent() != root) build(root);
+    ensurePopup(decor.getContext());
     row.removeAllViews();
     int n = Math.min(MAX_SHOWN, hits.size());
     for (int i = 0; i < n; i++) {
@@ -203,52 +185,55 @@ final class CodeComplete {
       }
     }
     if (row.getChildCount() == 0) { hide(); return; }
-    bar.setVisibility(View.VISIBLE);
-  }
-
-  private static void hide() {
-    if (bar != null) {
-      bar.setVisibility(View.GONE);
-      row.removeAllViews();
+    float d = decor.getResources().getDisplayMetrics().density;
+    int x = Math.round(8 * d);
+    int keyboard = decor.getHeight();
+    if (!popup.isShowing()) {
+      popup.showAtLocation(decor, Gravity.BOTTOM | Gravity.END, x, keyboard);
+    } else {
+      popup.update();
     }
   }
 
-  private static void build(ViewGroup root) {
-    Context ctx = root.getContext();
+  private static void hide() {
+    if (popup != null && popup.isShowing()) {
+      try { popup.dismiss(); } catch (Throwable ignored) {}
+    }
+    if (row != null) row.removeAllViews();
+  }
+
+  /** Panel anchored above the keyboard; a popup can leave the IME window bounds. */
+  private static void ensurePopup(Context ctx) {
+    if (popup != null) return;
     float d = ctx.getResources().getDisplayMetrics().density;
     boolean night = (ctx.getResources().getConfiguration().uiMode
         & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
 
-    FrameLayout wrap = new FrameLayout(ctx);
-    wrap.setTag(TAG);
+    FrameLayout root = new FrameLayout(ctx);
     GradientDrawable bg = new GradientDrawable();
     bg.setColor(systemColor(ctx, night ? "system_neutral1_800" : "system_neutral1_50",
         night ? 0xFF2B2B2D : 0xFFF2F3F5));
     bg.setCornerRadius(16 * d);
-    wrap.setBackground(bg);
-    wrap.setElevation(8 * d);
+    root.setBackground(bg);
+    root.setElevation(10 * d);
 
     row = new LinearLayout(ctx);
     row.setOrientation(LinearLayout.VERTICAL);
     int pad = Math.round(4 * d);
     row.setPadding(pad, pad, pad, pad);
-    wrap.addView(row, new FrameLayout.LayoutParams(
+    root.addView(row, new FrameLayout.LayoutParams(
         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-    FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-        Gravity.TOP | Gravity.END);
-    lp.topMargin = Math.round(6 * d);
-    lp.rightMargin = Math.round(6 * d);
-    root.addView(wrap, lp);
-    if (bar != null && bar.getParent() instanceof ViewGroup) {
-      ((ViewGroup) bar.getParent()).removeView(bar);
-    }
-    bar = wrap;
+    popup = new PopupWindow(root,
+        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, false);
+    popup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0x00000000));
+    popup.setOutsideTouchable(false);
+    popup.setFocusable(false);
+    popup.setTouchable(true);
   }
 
   private static View chip(String word) {
-    Context ctx = bar.getContext();
+    Context ctx = row.getContext();
     float d = ctx.getResources().getDisplayMetrics().density;
     boolean night = (ctx.getResources().getConfiguration().uiMode
         & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
