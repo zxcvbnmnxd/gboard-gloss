@@ -111,7 +111,7 @@ final class ClipboardTweak {
     try {
       decor.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
         long now = android.os.SystemClock.uptimeMillis();
-        if (now - lastCheck < 150) return;
+        if (now - lastCheck < 400) return;
         lastCheck = now;
         try { applyTo(decor); oneColumn(decor); } catch (Throwable ignored) {}
       });

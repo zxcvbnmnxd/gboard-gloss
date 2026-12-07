@@ -45,8 +45,13 @@ final class PeriodCommit {
   }
 
   /** Swap the period for the pending gloss at the final commit, whatever path produced it. */
+  private static long lastIcCheck;
+
   static void onInputView(InputMethodService ims) {
     if (ims == null) return;
+    long now = android.os.SystemClock.uptimeMillis();
+    if (now - lastIcCheck < 2000) return;
+    lastIcCheck = now;
     try {
       InputConnection ic = ims.getCurrentInputConnection();
       if (ic == null) return;
@@ -221,8 +226,9 @@ final class PeriodCommit {
       }
       if (!isPeriod) return false;
     } else {
+      if (!(ev instanceof android.view.KeyEvent)) return false;
       android.view.KeyEvent ke = (android.view.KeyEvent) ev;
-      if (ke == null || ke.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
+      if (ke.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
       CharSequence ch = ke.getCharacters();
       isPeriod = ke.getKeyCode() == android.view.KeyEvent.KEYCODE_PERIOD
           || (ch != null && ch.toString().trim().equals(PERIOD));
@@ -269,7 +275,12 @@ final class PeriodCommit {
   }
 
   /** Walk the IME view tree and refresh {@link #pendingGloss} from tagged candidate views. */
+  private static long lastHarvest;
+
   static void harvest(View root) {
+    long now = android.os.SystemClock.uptimeMillis();
+    if (now - lastHarvest < 250) return;
+    lastHarvest = now;
     pendingGloss = null;
     if (root == null) return;
     List<View> out = new ArrayList<>();

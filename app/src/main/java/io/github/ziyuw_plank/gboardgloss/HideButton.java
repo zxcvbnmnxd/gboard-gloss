@@ -63,9 +63,14 @@ final class HideButton {
     }
   }
 
+  private static long lastRetryAt;
+
   /** Retry from a soft-key bind: the bar may only exist after the first candidate is laid out. */
   static void retry(InputMethodService ims) {
     if (ims == null) return;
+    long now = android.os.SystemClock.uptimeMillis();
+    if (now - lastRetryAt < 500) return;
+    lastRetryAt = now;
     try { attach(ims); } catch (Throwable t) { Hook.log("hide btn retry " + t); }
   }
 
@@ -88,8 +93,14 @@ final class HideButton {
     });
   }
 
+  private static long lastReloadAt;
+
   private static boolean place(ViewGroup bar, InputMethodService ims) {
-    try { Hook.prefs.reload(); } catch (Throwable ignored) {}
+    long now = android.os.SystemClock.uptimeMillis();
+    if (now - lastReloadAt > 2000) {
+      lastReloadAt = now;
+      try { Hook.prefs.reload(); } catch (Throwable ignored) {}
+    }
     ViewParent parent = bar.getParent();
     if (!(parent instanceof FrameLayout)) return false;
     FrameLayout host = (FrameLayout) parent;
@@ -146,7 +157,7 @@ final class HideButton {
     try {
       root.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
         long now = android.os.SystemClock.uptimeMillis();
-        if (now - lastWatchCheck < 150) return;
+        if (now - lastWatchCheck < 400) return;
         lastWatchCheck = now;
         try { attach(ims); } catch (Throwable ignored) {}
       });
