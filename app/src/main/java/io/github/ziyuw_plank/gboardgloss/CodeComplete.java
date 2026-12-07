@@ -138,9 +138,29 @@ final class CodeComplete {
     String prefix = before.substring(i);
     if (prefix.length() < 2 || words == null) { hide(); return; }
     List<String> hits = match(prefix);
+    if (refreshLogs > 0) {
+      refreshLogs--;
+      Hook.log("complete refresh prefix=[" + prefix + "] hits=" + hits.size()
+          + (hits.isEmpty() ? "" : " first=" + hits.get(0)));
+    }
     if (hits.isEmpty()) { hide(); return; }
     show(hits, prefix.length());
   }
+
+  /** Nearest FrameLayout that hosts the IME input view: DecorView ignores foreign children. */
+  private static ViewGroup findAnchor(View v) {
+    if (!(v instanceof ViewGroup)) return null;
+    ViewGroup g = (ViewGroup) v;
+    for (int i = 0; i < g.getChildCount(); i++) {
+      View c = g.getChildAt(i);
+      if (c.getClass().getName().contains("InputView") && g instanceof FrameLayout) return g;
+      ViewGroup r = findAnchor(c);
+      if (r != null) return r;
+    }
+    return null;
+  }
+
+  private static int refreshLogs = 12;
 
   private static List<String> match(String prefix) {
     List<String> out = new ArrayList<>();
@@ -167,8 +187,11 @@ final class CodeComplete {
     View decor;
     try { decor = ims.getWindow().getWindow().getDecorView(); } catch (Throwable t) { return; }
     if (decor == null) return;
-    if (!(decor instanceof ViewGroup)) return;
-    ViewGroup root = (ViewGroup) decor;
+    ViewGroup root = findAnchor(decor);
+    if (root == null) {
+      if (refreshLogs-- > 0) Hook.log("complete no anchor under decor");
+      return;
+    }
     prefixLen = typed;
     if (bar == null || bar.getParent() != root) build(root);
     bar.setVisibility(View.VISIBLE);
