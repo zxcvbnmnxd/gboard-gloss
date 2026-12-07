@@ -53,9 +53,26 @@ final class CodeComplete {
       try {
         Bundle ex = new Bundle();
         ex.putString("word", word);
-        ctx.getContentResolver().call(
+        Bundle r = ctx.getContentResolver().call(
             Uri.parse("content://" + MtProvider.AUTH), MtProvider.M_LEARN, word, ex);
-      } catch (Throwable ignored) {}
+        if (r == null || !"ok".equals(r.getString("s"))) local(ctx, word);
+      } catch (Throwable t) {
+        // Provider is not visible to Gboard; keep a local copy so nothing is lost.
+        local(ctx, word);
+        if (learnLogs > 0) { learnLogs--; Hook.log("learn local fallback " + t); }
+      }
     }, "gloss-learn").start();
+  }
+
+  private static int learnLogs = 5;
+
+  private static synchronized void local(android.content.Context ctx, String word) {
+    android.content.SharedPreferences sp =
+        ctx.getSharedPreferences("gloss_learn", android.content.Context.MODE_PRIVATE);
+    String raw = sp.getString("words", "");
+    if (raw.contains("\n" + word + "\t") || raw.startsWith(word + "\t")) return;
+    int lines = raw.isEmpty() ? 0 : raw.split("\n").length;
+    if (lines >= 3000) return;
+    sp.edit().putString("words", raw + word + "\t1\n").apply();
   }
 }

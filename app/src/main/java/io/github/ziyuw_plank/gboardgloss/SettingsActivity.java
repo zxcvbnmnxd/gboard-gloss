@@ -204,7 +204,12 @@ public class SettingsActivity extends Activity {
       for (String line : raw.split("\n")) if (line.indexOf('\t') > 0) n++;
     }
     TextView t = findViewById(R.id.learned_status);
-    if (t != null) t.setText(n == 0 ? "尚未记录补词" : "已记录 " + n + " 个标识符");
+    if (t == null) return;
+    if (n > 0) {
+      t.setText("已记录 " + n + " 个标识符");
+    } else {
+      t.setText("尚未记录补词。若已在选定应用里输入过，请在 LSPosed 中为本模块额外勾选「系统框架」作用域并重启，Gboard 才能把记录传过来。");
+    }
   }
 
   void refreshCompleteApps() {

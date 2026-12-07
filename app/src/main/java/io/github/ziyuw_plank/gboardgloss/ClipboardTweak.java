@@ -58,8 +58,8 @@ final class ClipboardTweak {
   /** The clipboard panel is a support-v7 RecyclerView with a GridLayoutManager. */
   private static void oneColumn(View decor) {
     if (!Hook.prefs.getBoolean(Prefs.CLIPBOARD_ONE_COLUMN, false)) return;
-    View rv = findClassEndsWith(decor, "android.support.v7.widget.RecyclerView");
-    if (rv == null || !rv.isShown()) return;
+    View rv = findClassEndsWith(decor, "RecyclerView");
+    if (rv == null || rv.getVisibility() != View.VISIBLE || rv.getWidth() == 0) return;
     try {
       Object lm = rv.getClass().getMethod("getLayoutManager").invoke(rv);
       if (lm == null || !lm.getClass().getName().contains("GridLayoutManager")) return;
@@ -70,7 +70,7 @@ final class ClipboardTweak {
   private static View findClassEndsWith(View v, String name) {
     if (!(v instanceof ViewGroup)) return null;
     ViewGroup g = (ViewGroup) v;
-    if (g.getClass().getName().equals(name)) return g;
+    if (g.getClass().getName().contains(name)) return g;
     for (int i = 0; i < g.getChildCount(); i++) {
       View r = findClassEndsWith(g.getChildAt(i), name);
       if (r != null) return r;
