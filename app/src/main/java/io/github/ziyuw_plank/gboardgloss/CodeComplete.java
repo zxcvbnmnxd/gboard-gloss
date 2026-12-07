@@ -11,7 +11,6 @@ import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -194,11 +193,17 @@ final class CodeComplete {
     }
     prefixLen = typed;
     if (bar == null || bar.getParent() != root) build(root);
-    bar.setVisibility(View.VISIBLE);
     row.removeAllViews();
     int n = Math.min(MAX_SHOWN, hits.size());
-    for (int i = 0; i < n; i++) row.addView(chip(hits.get(i)));
-    row.scrollTo(0, 0);
+    for (int i = 0; i < n; i++) {
+      try {
+        row.addView(chip(hits.get(i)));
+      } catch (Throwable t) {
+        Hook.log("complete chip err " + t);
+      }
+    }
+    if (row.getChildCount() == 0) { hide(); return; }
+    bar.setVisibility(View.VISIBLE);
   }
 
   private static void hide() {
@@ -211,7 +216,6 @@ final class CodeComplete {
   private static void build(ViewGroup root) {
     Context ctx = root.getContext();
     float d = ctx.getResources().getDisplayMetrics().density;
-    int h = Math.round(44 * d);
     boolean night = (ctx.getResources().getConfiguration().uiMode
         & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
 
@@ -220,23 +224,26 @@ final class CodeComplete {
     GradientDrawable bg = new GradientDrawable();
     bg.setColor(systemColor(ctx, night ? "system_neutral1_800" : "system_neutral1_50",
         night ? 0xFF2B2B2D : 0xFFF2F3F5));
+    bg.setCornerRadius(16 * d);
     wrap.setBackground(bg);
+    wrap.setElevation(8 * d);
 
-    HorizontalScrollView scroll = new HorizontalScrollView(ctx);
-    scroll.setHorizontalScrollBarEnabled(false);
     row = new LinearLayout(ctx);
-    row.setOrientation(LinearLayout.HORIZONTAL);
-    row.setGravity(Gravity.CENTER_VERTICAL);
-    int pad = Math.round(8 * d);
-    row.setPadding(pad, 0, pad, 0);
-    scroll.addView(row, new FrameLayout.LayoutParams(
-        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
-    wrap.addView(scroll, new FrameLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    row.setOrientation(LinearLayout.VERTICAL);
+    int pad = Math.round(4 * d);
+    row.setPadding(pad, pad, pad, pad);
+    wrap.addView(row, new FrameLayout.LayoutParams(
+        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
     FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, h, Gravity.TOP);
+        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        Gravity.TOP | Gravity.END);
+    lp.topMargin = Math.round(6 * d);
+    lp.rightMargin = Math.round(6 * d);
     root.addView(wrap, lp);
+    if (bar != null && bar.getParent() instanceof ViewGroup) {
+      ((ViewGroup) bar.getParent()).removeView(bar);
+    }
     bar = wrap;
   }
 
@@ -247,21 +254,21 @@ final class CodeComplete {
         & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
     TextView tv = new TextView(ctx);
     tv.setText(word);
-    tv.setTextSize(14);
+    tv.setTextSize(15);
     tv.setSingleLine(true);
-    tv.setGravity(Gravity.CENTER);
+    tv.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
     tv.setTextColor(systemColor(ctx, night ? "system_neutral1_50" : "system_neutral1_900",
         night ? 0xFFE3E3E5 : 0xFF1B1B1F));
     GradientDrawable bg = new GradientDrawable();
     bg.setColor(systemColor(ctx, night ? "system_accent1_700" : "system_accent1_100",
         night ? 0xFF3B4A6B : 0xFFD7E3FF));
-    bg.setCornerRadius(14 * d);
+    bg.setCornerRadius(10 * d);
     tv.setBackground(bg);
-    int px = Math.round(12 * d), py = Math.round(6 * d);
+    int px = Math.round(14 * d), py = Math.round(7 * d);
     tv.setPadding(px, py, px, py);
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-    lp.rightMargin = Math.round(6 * d);
+    lp.bottomMargin = Math.round(3 * d);
     tv.setLayoutParams(lp);
     tv.setClickable(true);
     tv.setOnClickListener(v -> commit(word, prefixLen));
