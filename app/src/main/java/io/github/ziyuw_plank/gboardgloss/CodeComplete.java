@@ -42,7 +42,6 @@ final class CodeComplete {
   private static LinearLayout row;
   private static InputMethodService ims;
   private static int prefixLen;
-  private static final Set<Class<?>> hookedIc = new HashSet<>();
 
   private CodeComplete() {}
 
@@ -60,7 +59,6 @@ final class CodeComplete {
     if (!wanted) { hide(); return; }
     if (enOnly() && !englishKeyboard()) { hide(); return; }
     loadWords();
-    hookIc(s);
     refresh(s.getCurrentInputConnection());
   }
 
@@ -117,30 +115,6 @@ final class CodeComplete {
     Collections.sort(list);
     words = list;
     Hook.log("complete words loaded=" + list.size());
-  }
-
-  /** Hook the live input connection once per class so every commit refreshes the strip. */
-  private static void hookIc(InputMethodService s) {
-    InputConnection ic;
-    try { ic = s.getCurrentInputConnection(); } catch (Throwable t) { return; }
-    if (ic == null) return;
-    Class<?> cls = ic.getClass();
-    if (!hookedIc.add(cls)) return;
-    int n = 0;
-    for (java.lang.reflect.Method m : cls.getDeclaredMethods()) {
-      if (!m.getName().equals("commitText")) continue;
-      Class<?>[] pt = m.getParameterTypes();
-      if (pt.length < 1 || !CharSequence.class.isAssignableFrom(pt[0])) continue;
-      try {
-        de.robv.android.xposed.XposedBridge.hookMethod(m, new de.robv.android.xposed.XC_MethodHook() {
-          @Override protected void afterHookedMethod(MethodHookParam p) {
-            try { refresh(((InputConnection) p.thisObject)); } catch (Throwable ignored) {}
-          }
-        });
-        n++;
-      } catch (Throwable t) { Hook.log("complete hook " + t); }
-    }
-    Hook.log("complete hooks on " + cls.getName() + " x" + n);
   }
 
   /** Read the word before the cursor, list matches, and update the strip. */

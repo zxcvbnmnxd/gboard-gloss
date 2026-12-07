@@ -64,6 +64,10 @@ final class PeriodCommit {
                 if (keyLogs > 0) { keyLogs--; Hook.log("period swap err " + t); }
               }
             }
+            @Override protected void afterHookedMethod(MethodHookParam p) {
+              try { CodeComplete.refresh((InputConnection) p.thisObject); }
+              catch (Throwable ignored) {}
+            }
           });
           n++;
         } catch (Throwable t) {
