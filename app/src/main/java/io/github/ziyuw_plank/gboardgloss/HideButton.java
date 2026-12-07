@@ -3,8 +3,11 @@ package io.github.ziyuw_plank.gboardgloss;
 import android.content.Context;
 import android.graphics.drawable.Drawable;
 import android.inputmethodservice.InputMethodService;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 
 import java.lang.reflect.Method;
@@ -14,17 +17,19 @@ import de.robv.android.xposed.XposedBridge;
 
 /**
  * Injects a "hide keyboard" action button at the right end of Gboard's access-point strip
- * (the row with the grid / clipboard / cursor / emoji / settings icons). The button uses the
- * framework's built-in downward arrow; tapping it calls {@code requestHideSelf(0)}.
+ * (the row with the grid / clipboard / cursor / emoji / settings icons). Tapping it calls
+ * {@code requestHideSelf(0)}.
  *
- * <p>The strip is created after the window callbacks fire, so the initial
- * {@code onStartInputView}/{@code onWindowShown} pass often runs before the bar exists. We therefore
- * (re)try from the soft-key bind callback as well, and resolve the view root both from the decor
- * view and from {@code getCurrentInputView()}.
+ * <p>{@code AccessPointsBar} lays out only the items it created itself, so a plain child added to
+ * it stays at 0x0. The button therefore goes into the bar's parent (a FrameLayout) and the bar is
+ * narrowed to make room. The strip may appear after the window callbacks, so attaching is retried
+ * a few times.
  */
 final class HideButton {
   private static final String ACCESS_BAR =
       "com.google.android.libraries.inputmethod.accesspoint.widget.AccessPointsBar";
+  private static final String TAG = Hook.ME + ".hide";
+  private static final int MAX_ATTEMPTS = 3;
 
   private HideButton() {}
 
@@ -64,26 +69,52 @@ final class HideButton {
     try { attach(ims); } catch (Throwable t) { Hook.log("hide btn retry " + t); }
   }
 
-  private static void attach(InputMethodService ims) {
+  private static void attach(InputMethodService ims) { attach(ims, 0); }
+
+  private static void attach(InputMethodService ims, int attempt) {
     if (!Hook.prefs.getBoolean(Prefs.HIDE_BUTTON, true)) return;
     View root = resolveRoot(ims);
     if (root == null) return;
-    final View rootFinal = root;
-    rootFinal.post(() -> {
+    root.post(() -> {
       try {
-        ViewGroup bar = findBar(rootFinal);
-        if (bar == null) return;
-        View existing = bar.findViewWithTag(Hook.ME + ".hide");
-        if (existing != null) {
-          existing.setVisibility(View.VISIBLE);
+        ViewGroup bar = findBar(root);
+        if (bar == null) {
+          if (attempt < MAX_ATTEMPTS) root.postDelayed(() -> attach(ims, attempt + 1), 200);
           return;
         }
-        bar.addView(buildButton(bar.getContext(), ims));
-        Hook.log("hide button attached to " + bar.getClass().getName());
+        place(bar, ims);
       } catch (Throwable t) {
         Hook.log("hide btn post err " + t);
       }
     });
+  }
+
+  private static void place(ViewGroup bar, InputMethodService ims) {
+    ViewParent parent = bar.getParent();
+    if (!(parent instanceof FrameLayout)) return;
+    FrameLayout host = (FrameLayout) parent;
+    float d = bar.getResources().getDisplayMetrics().density;
+    int btnW = Math.round(40 * d);
+    int hostW = host.getWidth();
+    if (hostW <= btnW) return;
+
+    ViewGroup.LayoutParams lp = bar.getLayoutParams();
+    int barW = hostW - btnW;
+    if (lp != null && lp.width != barW) {
+      lp.width = barW;
+      bar.setLayoutParams(lp);
+    }
+
+    View existing = host.findViewWithTag(TAG);
+    if (existing != null) {
+      existing.setVisibility(View.VISIBLE);
+      return;
+    }
+    View btn = buildButton(host.getContext(), ims);
+    FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(btnW, ViewGroup.LayoutParams.MATCH_PARENT);
+    flp.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
+    host.addView(btn, flp);
+    Hook.log("hide button attached to " + host.getClass().getName());
   }
 
   private static View resolveRoot(InputMethodService ims) {
@@ -111,13 +142,8 @@ final class HideButton {
   private static View buildButton(Context ctx, InputMethodService ims) {
     float d = ctx.getResources().getDisplayMetrics().density;
     ImageView btn = new ImageView(ctx);
-    btn.setTag(Hook.ME + ".hide");
+    btn.setTag(TAG);
     btn.setId(R.id.gloss_hide_btn);
-    int size = (int) (40 * d);
-    ViewGroup.MarginLayoutParams lp = new ViewGroup.MarginLayoutParams(size, size);
-    int margin = (int) (6 * d);
-    lp.rightMargin = margin;
-    btn.setLayoutParams(lp);
     btn.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
     btn.setContentDescription("收起键盘");
     btn.setClickable(true);
@@ -129,6 +155,8 @@ final class HideButton {
     boolean night = (ctx.getResources().getConfiguration().uiMode
         & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
     btn.setColorFilter(night ? 0xFFE8EAED : 0xFF3C4043);
+    int pad = Math.round(10 * d);
+    btn.setPadding(pad, pad, pad, pad);
     btn.setOnClickListener(v -> {
       try {
         ims.requestHideSelf(0);

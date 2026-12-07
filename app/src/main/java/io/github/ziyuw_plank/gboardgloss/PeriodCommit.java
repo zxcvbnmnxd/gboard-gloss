@@ -150,7 +150,8 @@ final class PeriodCommit {
 
     @Override protected void beforeHookedMethod(MethodHookParam p) {
       try {
-        Object ev = p.args != null && p.args.length > 0 ? p.args[0] : null;
+        // onKeyDown/onKeyUp(int, KeyEvent) carry the event as the second argument; ab(Lqey) as the first.
+        Object ev = p.args == null ? null : p.args[actionEntry ? 0 : 1];
         if (tryCommitPeriod(ev, actionEntry)) {
           if (actionEntry) {
             // AbstractIme.ab(Lqey) returns void: skip the original dispatch so "." isn't inserted.
