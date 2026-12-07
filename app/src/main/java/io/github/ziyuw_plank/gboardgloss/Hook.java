@@ -210,7 +210,12 @@ public class Hook implements IXposedHookLoadPackage, IXposedHookZygoteInit {
       @Override protected void afterHookedMethod(MethodHookParam p) {
         try {
           ims = (InputMethodService) p.thisObject;
-          View decor = ims.getWindow() == null ? null : ims.getWindow().getDecorView();
+          View decor = null;
+          try {
+            if (ims.getWindow() != null && ims.getWindow().getWindow() != null) {
+              decor = ims.getWindow().getWindow().getDecorView();
+            }
+          } catch (Throwable ignored) {}
           PeriodCommit.harvest(decor);
           showBanner(ims);
         }
