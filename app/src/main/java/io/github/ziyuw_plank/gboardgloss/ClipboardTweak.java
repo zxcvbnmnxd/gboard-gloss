@@ -24,6 +24,7 @@ final class ClipboardTweak {
   static void onStartInputView(InputMethodService s) {
     if (s == null) return;
     ims = s;
+    try { Hook.prefs.reload(); } catch (Throwable ignored) {}
     apply();
   }
 
@@ -34,6 +35,7 @@ final class ClipboardTweak {
     if (decor == null) return;
     watch(decor);
     applyTo(decor);
+    oneColumn(decor);
   }
 
   private static void applyTo(View decor) {
@@ -51,6 +53,29 @@ final class ClipboardTweak {
       row.setOrientation(LinearLayout.VERTICAL);
       row.setGravity(android.view.Gravity.START);
     }
+  }
+
+  /** The clipboard panel is a support-v7 RecyclerView with a GridLayoutManager. */
+  private static void oneColumn(View decor) {
+    if (!Hook.prefs.getBoolean(Prefs.CLIPBOARD_ONE_COLUMN, false)) return;
+    View rv = findClassEndsWith(decor, "android.support.v7.widget.RecyclerView");
+    if (rv == null || !rv.isShown()) return;
+    try {
+      Object lm = rv.getClass().getMethod("getLayoutManager").invoke(rv);
+      if (lm == null || !lm.getClass().getName().contains("GridLayoutManager")) return;
+      lm.getClass().getMethod("setSpanCount", int.class).invoke(lm, 1);
+    } catch (Throwable ignored) {}
+  }
+
+  private static View findClassEndsWith(View v, String name) {
+    if (!(v instanceof ViewGroup)) return null;
+    ViewGroup g = (ViewGroup) v;
+    if (g.getClass().getName().equals(name)) return g;
+    for (int i = 0; i < g.getChildCount(); i++) {
+      View r = findClassEndsWith(g.getChildAt(i), name);
+      if (r != null) return r;
+    }
+    return null;
   }
 
   /** The suggestion items live in a LinearLayout inside a HorizontalScrollView. */
@@ -88,7 +113,7 @@ final class ClipboardTweak {
         long now = android.os.SystemClock.uptimeMillis();
         if (now - lastCheck < 150) return;
         lastCheck = now;
-        try { applyTo(decor); } catch (Throwable ignored) {}
+        try { applyTo(decor); oneColumn(decor); } catch (Throwable ignored) {}
       });
     } catch (Throwable t) {
       Hook.log("clipboard watch " + t);

@@ -30,6 +30,7 @@
       <TextView android:text="剪贴板建议条" android:textAppearance="?attr/textAppearanceTitleMedium" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
       <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/clipboard_hide" android:text="隐藏复制后出现的剪贴板建议条" android:layout_width="match_parent" android:layout_height="wrap_content"/>
       <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/clipboard_vertical" android:text="改为上下排列（关闭隐藏时生效）" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+      <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/clipboard_one_column" android:text="剪贴板面板改为单列上下排列" android:layout_width="match_parent" android:layout_height="wrap_content"/>
     </LinearLayout>
   </com.google.android.material.card.MaterialCardView>
   <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content" app:contentPadding="20dp" android:layout_marginBottom="12dp">

@@ -33,5 +33,7 @@ public final class Prefs {
   public static final String CLIPBOARD_HIDE = "clipboard_hide";
   /** Lay the clipboard suggestion strip out vertically. */
   public static final String CLIPBOARD_VERTICAL = "clipboard_vertical";
+  /** Show the clipboard panel as one column instead of a grid. */
+  public static final String CLIPBOARD_ONE_COLUMN = "clipboard_one_column";
   public static final String DEFAULT_COMPLETE_APPS = "bin.mt.plus";
 }

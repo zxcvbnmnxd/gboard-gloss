@@ -59,6 +59,7 @@ public class SettingsActivity extends Activity {
     });
     bind(R.id.clipboard_hide, Prefs.CLIPBOARD_HIDE, true);
     bind(R.id.clipboard_vertical, Prefs.CLIPBOARD_VERTICAL, false);
+    bind(R.id.clipboard_one_column, Prefs.CLIPBOARD_ONE_COLUMN, false);
     bind(R.id.complete, Prefs.COMPLETE, true);
     findViewById(R.id.pick_apps).setOnClickListener(v ->
         startActivity(new Intent(this, AppPickerActivity.class)));
