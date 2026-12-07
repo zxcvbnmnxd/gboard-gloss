@@ -31,6 +31,7 @@ import java.util.concurrent.TimeUnit;
 public class MtProvider extends ContentProvider {
   public static final String AUTH = "io.github.ziyuw_plank.gboardgloss.mt";
   public static final String M_TRANSLATE = "mt";
+  public static final String M_LEARN = "learn";
   static PhraseCache cache;
   static final HashMap<String, Translator> translators = new HashMap<>();
   static Set<String> downloaded = new HashSet<>();
@@ -75,6 +76,33 @@ public class MtProvider extends ContentProvider {
     return false;
   }
 
+  /** Append one identifier to the personal word list, keeping insertion order and a hard cap. */
+  static synchronized void learn(SharedPreferences sp, String word) {
+    if (word == null) return;
+    word = word.trim();
+    if (word.length() < 2 || word.length() > 40) return;
+    String raw = sp.getString(Prefs.LEARNED_WORDS, "");
+    java.util.LinkedHashMap<String, Integer> m = new java.util.LinkedHashMap<>();
+    if (raw != null && !raw.isEmpty()) {
+      for (String line : raw.split("\n")) {
+        int t = line.indexOf('\t');
+        if (t <= 0) continue;
+        try {
+          m.put(line.substring(0, t), Integer.parseInt(line.substring(t + 1)));
+        } catch (Throwable ignored) {}
+      }
+    }
+    Integer c = m.get(word);
+    m.put(word, c == null ? 1 : c + 1);
+    java.util.Iterator<String> it = m.keySet().iterator();
+    while (m.size() > 3000 && it.hasNext()) { it.next(); it.remove(); }
+    StringBuilder sb = new StringBuilder();
+    for (java.util.Map.Entry<String, Integer> e : m.entrySet()) {
+      sb.append(e.getKey()).append('\t').append(e.getValue()).append('\n');
+    }
+    sp.edit().putString(Prefs.LEARNED_WORDS, sb.toString()).apply();
+  }
+
   static synchronized Set<String> downloadedModels(boolean force) {
     if (!force && System.currentTimeMillis() - downloadedAt < 30_000) return downloaded;
     try {
@@ -102,6 +130,13 @@ public class MtProvider extends ContentProvider {
 
   @Override public Bundle call(String method, String arg, Bundle extras) {
     Bundle out = new Bundle();
+    if (M_LEARN.equals(method)) {
+      if (!callerAllowed()) { out.putString("s", "denied"); return out; }
+      String word = extras == null ? arg : extras.getString("word", arg);
+      learn(getContext().getSharedPreferences(Prefs.NAME, 0), word);
+      out.putString("s", "ok");
+      return out;
+    }
     if (!M_TRANSLATE.equals(method) || arg == null || extras == null) { out.putString("s", "bad"); return out; }
     if (!callerAllowed()) { out.putString("s", "denied"); return out; }
     SharedPreferences sp = getContext().getSharedPreferences(Prefs.NAME, 0);

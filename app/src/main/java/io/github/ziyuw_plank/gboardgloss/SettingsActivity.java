@@ -58,9 +58,12 @@ public class SettingsActivity extends Activity {
       hoLabel.setText("收起按钮距右边缘（dp）：" + (int) v);
     });
     bind(R.id.complete, Prefs.COMPLETE, true);
-    bind(R.id.complete_en, Prefs.COMPLETE_EN_ONLY, false);
     findViewById(R.id.pick_apps).setOnClickListener(v ->
         startActivity(new Intent(this, AppPickerActivity.class)));
+    findViewById(R.id.clear_learned).setOnClickListener(v -> {
+      sp.edit().remove(Prefs.LEARNED_WORDS).apply();
+      refreshLearned();
+    });
     bind(R.id.mt, Prefs.MT, true);
     bind(R.id.wifi_only, Prefs.WIFI_ONLY, true);
     findViewById(R.id.mt_download).setOnClickListener(v -> downloadModels());
@@ -113,6 +116,7 @@ public class SettingsActivity extends Activity {
 
     Dictionary.loadGlossary(getAssets()::open, sp.getString(Prefs.USER_GLOSSARY, ""));
     refreshCompleteApps();
+    refreshLearned();
     dict(cur);
     refreshGlossaryStatus();
     refreshModels();
@@ -190,6 +194,16 @@ public class SettingsActivity extends Activity {
     ui.postDelayed(pendingTry, 250);
   }
 
+  void refreshLearned() {
+    String raw = sp.getString(Prefs.LEARNED_WORDS, "");
+    int n = 0;
+    if (raw != null) {
+      for (String line : raw.split("\n")) if (line.indexOf('\t') > 0) n++;
+    }
+    TextView t = findViewById(R.id.learned_status);
+    if (t != null) t.setText(n == 0 ? "尚未记录补词" : "已记录 " + n + " 个标识符");
+  }
+
   void refreshCompleteApps() {
     String raw = sp.getString(Prefs.COMPLETE_APPS, Prefs.DEFAULT_COMPLETE_APPS);
     if (raw == null) raw = Prefs.DEFAULT_COMPLETE_APPS;
@@ -208,7 +222,7 @@ public class SettingsActivity extends Activity {
 
   @Override protected void onResume() {
     super.onResume();
-    if (sp != null) refreshCompleteApps();
+    if (sp != null) { refreshCompleteApps(); refreshLearned(); }
   }
 
   void refreshGlossaryStatus() {

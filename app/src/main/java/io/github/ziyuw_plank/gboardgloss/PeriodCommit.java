@@ -65,8 +65,10 @@ final class PeriodCommit {
               }
             }
             @Override protected void afterHookedMethod(MethodHookParam p) {
-              try { CodeComplete.refresh((InputConnection) p.thisObject); }
-              catch (Throwable ignored) {}
+              try {
+                Object t = p.args != null && p.args.length > 0 ? p.args[0] : null;
+                CodeComplete.onCommit(t == null ? null : t.toString());
+              } catch (Throwable ignored) {}
             }
           });
           n++;

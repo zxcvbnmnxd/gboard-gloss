@@ -218,7 +218,6 @@ public class Hook implements IXposedHookLoadPackage, IXposedHookZygoteInit {
           } catch (Throwable ignored) {}
           PeriodCommit.harvest(decor);
           PeriodCommit.onInputView(ims);
-          CodeComplete.onStartInputView(ims);
           HideButton.retry(ims);
           showBanner(ims);
         }

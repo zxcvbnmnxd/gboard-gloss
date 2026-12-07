@@ -17,11 +17,12 @@
   </com.google.android.material.card.MaterialCardView>
   <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content" app:contentPadding="20dp" android:layout_marginBottom="12dp">
     <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
-      <TextView android:text="代码补全（C++）" android:textAppearance="?attr/textAppearanceTitleMedium" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-      <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/complete" android:text="在选定应用里显示单词补全" android:layout_width="match_parent" android:layout_height="wrap_content"/>
-      <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/complete_en" android:text="仅在英文键盘显示（中文候选栏不占位）" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+      <TextView android:text="个人补词（记录实际输入的标识符）" android:textAppearance="?attr/textAppearanceTitleMedium" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+      <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/complete" android:text="在选定应用里记录输入过的标识符" android:layout_width="match_parent" android:layout_height="wrap_content"/>
       <TextView android:id="@+id/complete_apps" android:textAppearance="?attr/textAppearanceBodySmall" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:layout_marginBottom="8dp"/>
       <com.google.android.material.button.MaterialButton android:id="@+id/pick_apps" style="@style/Widget.Material3.Button.TonalButton" android:text="选择应用" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+      <TextView android:id="@+id/learned_status" android:textAppearance="?attr/textAppearanceBodySmall" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:layout_marginBottom="8dp"/>
+      <com.google.android.material.button.MaterialButton android:id="@+id/clear_learned" style="@style/Widget.Material3.Button.TextButton" android:text="清除已记录补词" android:layout_width="match_parent" android:layout_height="wrap_content"/>
     </LinearLayout>
   </com.google.android.material.card.MaterialCardView>
   <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content" app:contentPadding="20dp" android:layout_marginBottom="12dp">

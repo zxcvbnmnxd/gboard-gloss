@@ -27,5 +27,7 @@ public final class Prefs {
   public static final String COMPLETE_APPS = "complete_apps";
   /** Only show completions while the keyboard subtype is English. */
   public static final String COMPLETE_EN_ONLY = "complete_en_only_v2";
+  /** Personal word list: "word\tcount" lines of identifiers committed in the selected editors. */
+  public static final String LEARNED_WORDS = "learned_words";
   public static final String DEFAULT_COMPLETE_APPS = "bin.mt.plus";
 }
