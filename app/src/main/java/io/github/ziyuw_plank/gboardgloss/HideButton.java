@@ -87,9 +87,6 @@ final class HideButton {
   }
 
   private static View resolveRoot(InputMethodService ims) {
-    View inputView = null;
-    try { inputView = ims.getCurrentInputView(); } catch (Throwable ignored) {}
-    if (inputView != null) return inputView;
     try {
       if (ims.getWindow() != null && ims.getWindow().getWindow() != null) {
         return ims.getWindow().getWindow().getDecorView();
@@ -102,7 +99,8 @@ final class HideButton {
   private static ViewGroup findBar(View root) {
     if (!(root instanceof ViewGroup)) return null;
     ViewGroup g = (ViewGroup) root;
-    if (g.getClass().getName().equals(ACCESS_BAR)) return g;
+    String name = g.getClass().getName();
+    if (name.equals(ACCESS_BAR) || name.contains("AccessPointsBar")) return g;
     for (int i = 0; i < g.getChildCount(); i++) {
       ViewGroup hit = findBar(g.getChildAt(i));
       if (hit != null) return hit;

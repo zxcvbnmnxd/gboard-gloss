@@ -216,9 +216,6 @@ public class Hook implements IXposedHookLoadPackage, IXposedHookZygoteInit {
               decor = ims.getWindow().getWindow().getDecorView();
             }
           } catch (Throwable ignored) {}
-          if (decor == null) {
-            try { decor = ims.getCurrentInputView(); } catch (Throwable ignored) {}
-          }
           PeriodCommit.harvest(decor);
           HideButton.retry(ims);
           showBanner(ims);
