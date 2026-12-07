@@ -19,4 +19,9 @@ public final class Prefs {
   public static final String PERIOD_COMMIT = "period_commit";
   /** Show a hide-keyboard button at the right end of the Gboard access-point strip. */
   public static final String HIDE_BUTTON = "hide_button";
+  /** Word-level C++ completion strip for the editors listed in COMPLETE_APPS. */
+  public static final String COMPLETE = "complete";
+  /** Comma-separated package names that get code completion. */
+  public static final String COMPLETE_APPS = "complete_apps";
+  public static final String DEFAULT_COMPLETE_APPS = "bin.mt.plus";
 }

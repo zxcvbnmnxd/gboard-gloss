@@ -15,6 +15,14 @@
   </com.google.android.material.card.MaterialCardView>
   <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content" app:contentPadding="20dp" android:layout_marginBottom="12dp">
     <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
+      <TextView android:text="代码补全（C++）" android:textAppearance="?attr/textAppearanceTitleMedium" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+      <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/complete" android:text="在选定应用里显示单词补全" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+      <TextView android:id="@+id/complete_apps" android:textAppearance="?attr/textAppearanceBodySmall" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:layout_marginBottom="8dp"/>
+      <com.google.android.material.button.MaterialButton android:id="@+id/pick_apps" style="@style/Widget.Material3.Button.TonalButton" android:text="选择应用" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+    </LinearLayout>
+  </com.google.android.material.card.MaterialCardView>
+  <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content" app:contentPadding="20dp" android:layout_marginBottom="12dp">
+    <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
       <TextView android:text="目标语言（源语言自动识别）" android:textAppearance="?attr/textAppearanceTitleMedium" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
       <com.google.android.material.chip.ChipGroup android:id="@+id/langs" app:singleSelection="true" app:selectionRequired="true" android:layout_width="match_parent" android:layout_height="wrap_content"/>
     </LinearLayout>

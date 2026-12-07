@@ -49,6 +49,9 @@ public class SettingsActivity extends Activity {
     bind(R.id.debug, Prefs.DEBUG, false);
     bind(R.id.period_commit, Prefs.PERIOD_COMMIT, true);
     bind(R.id.hide_button, Prefs.HIDE_BUTTON, true);
+    bind(R.id.complete, Prefs.COMPLETE, true);
+    findViewById(R.id.pick_apps).setOnClickListener(v ->
+        startActivity(new Intent(this, AppPickerActivity.class)));
     bind(R.id.mt, Prefs.MT, true);
     bind(R.id.wifi_only, Prefs.WIFI_ONLY, true);
     findViewById(R.id.mt_download).setOnClickListener(v -> downloadModels());
@@ -100,6 +103,7 @@ public class SettingsActivity extends Activity {
     });
 
     Dictionary.loadGlossary(getAssets()::open, sp.getString(Prefs.USER_GLOSSARY, ""));
+    refreshCompleteApps();
     dict(cur);
     refreshGlossaryStatus();
     refreshModels();
@@ -175,6 +179,27 @@ public class SettingsActivity extends Activity {
       ui.post(() -> out.setText(t.isEmpty() ? "" : "词典：" + (d == null ? "—" : d) + "\n端侧翻译：" + (m == null ? "—" : m)));
     }).start();
     ui.postDelayed(pendingTry, 250);
+  }
+
+  void refreshCompleteApps() {
+    String raw = sp.getString(Prefs.COMPLETE_APPS, Prefs.DEFAULT_COMPLETE_APPS);
+    if (raw == null) raw = Prefs.DEFAULT_COMPLETE_APPS;
+    StringBuilder sb = new StringBuilder();
+    int n = 0;
+    for (String p : raw.split(",")) {
+      p = p.trim();
+      if (p.isEmpty()) continue;
+      n++;
+      if (sb.length() > 0) sb.append("、");
+      sb.append(p);
+    }
+    ((TextView) findViewById(R.id.complete_apps))
+        .setText(n == 0 ? "未选择应用，代码补全不会显示" : "已选 " + n + " 个：" + sb);
+  }
+
+  @Override protected void onResume() {
+    super.onResume();
+    if (sp != null) refreshCompleteApps();
   }
 
   void refreshGlossaryStatus() {
