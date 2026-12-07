@@ -77,19 +77,58 @@ final class PeriodCommit {
   }
 
   private static final java.util.Set<Class<?>> hookedIc = new java.util.HashSet<>();
+  /** Last non-period text committed to the editor; the candidate Gboard types before the period. */
+  private static String lastCommit;
+  private static long lastCommitAt;
 
   /** Replace a committed period with the gloss; leaves every other commit untouched. */
   private static void swapPeriod(XC_MethodHook.MethodHookParam p) {
     if (!Hook.prefs.getBoolean(Prefs.PERIOD_COMMIT, true)) return;
-    String gloss = pendingGloss;
-    if (gloss == null || gloss.isEmpty()) return;
     CharSequence text = (CharSequence) p.args[0];
     if (text == null) return;
-    String s = text.toString().trim();
-    if (!PERIOD.equals(s) && !"。".equals(s)) return;
+    String s = text.toString();
+    String trimmed = s.trim();
+    long now = android.os.SystemClock.uptimeMillis();
+
+    if (!PERIOD.equals(trimmed) && !"。".equals(trimmed)) {
+      if (!s.isEmpty()) {
+        lastCommit = s;
+        lastCommitAt = now;
+      }
+      return;
+    }
+
+    String gloss = pendingGloss;
+    if (gloss == null || gloss.isEmpty()) return;
+    // Drop the CJK candidate Gboard commits just before the period; latin keystrokes stay.
+    InputConnection ic = Hook.ims != null ? Hook.ims.getCurrentInputConnection() : null;
+    int del = 0;
+    if (lastCommit != null && now - lastCommitAt < 1000 && hasNonAscii(lastCommit)) {
+      del = lastCommit.length();
+      lastCommit = null;
+    } else if (ic != null) {
+      // Composing text may not pass through commitText; fall back to what is before the cursor.
+      try {
+        CharSequence before = ic.getTextBeforeCursor(8, 0);
+        if (before != null) {
+          int n = 0;
+          for (int i = before.length() - 1; i >= 0 && n < 4 && before.charAt(i) > 0x7F; i--) n++;
+          del = n;
+        }
+      } catch (Throwable ignored) {}
+    }
+    if (del > 0 && ic != null) {
+      try { ic.deleteSurroundingText(del, 0); }
+      catch (Throwable t) { Hook.log("period delete err " + t); }
+    }
     p.args[0] = gloss;
     pendingGloss = null;
     Hook.log("period commit gloss → " + gloss);
+  }
+
+  private static boolean hasNonAscii(String s) {
+    for (int i = 0; i < s.length(); i++) if (s.charAt(i) > 0x7F) return true;
+    return false;
   }
 
   /** Hook {@code AbstractIme.ab(Lqey)}: the unified soft-key action entry. */
