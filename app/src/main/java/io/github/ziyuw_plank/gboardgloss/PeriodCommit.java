@@ -34,6 +34,7 @@ final class PeriodCommit {
   static volatile String pendingGloss;
 
   private static Field fE, fD, fC;
+  private static int keyLogs = 6;
 
   /** Install all dispatch hooks: internal soft-key action entry + service hard-key fallback. */
   static void install(Class<?> imeCls) {
@@ -130,7 +131,13 @@ final class PeriodCommit {
       CharSequence ch = ke.getCharacters();
       isPeriod = ke.getKeyCode() == android.view.KeyEvent.KEYCODE_PERIOD
           || (ch != null && ch.toString().trim().equals(PERIOD));
-      if (!isPeriod) return false;
+      if (!isPeriod) {
+        if (keyLogs > 0) {
+          keyLogs--;
+          Hook.log("period skip key=" + ke.getKeyCode() + " chars=[" + ch + "]");
+        }
+        return false;
+      }
     }
 
     InputConnection ic = Hook.ims != null ? Hook.ims.getCurrentInputConnection() : null;

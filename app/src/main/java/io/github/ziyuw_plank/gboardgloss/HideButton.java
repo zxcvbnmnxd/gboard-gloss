@@ -78,25 +78,23 @@ final class HideButton {
     root.post(() -> {
       try {
         ViewGroup bar = findBar(root);
-        if (bar == null) {
-          if (attempt < MAX_ATTEMPTS) root.postDelayed(() -> attach(ims, attempt + 1), 200);
-          return;
+        if ((bar == null || !place(bar, ims)) && attempt < MAX_ATTEMPTS) {
+          root.postDelayed(() -> attach(ims, attempt + 1), 200);
         }
-        place(bar, ims);
       } catch (Throwable t) {
         Hook.log("hide btn post err " + t);
       }
     });
   }
 
-  private static void place(ViewGroup bar, InputMethodService ims) {
+  private static boolean place(ViewGroup bar, InputMethodService ims) {
     ViewParent parent = bar.getParent();
-    if (!(parent instanceof FrameLayout)) return;
+    if (!(parent instanceof FrameLayout)) return false;
     FrameLayout host = (FrameLayout) parent;
     float d = bar.getResources().getDisplayMetrics().density;
     int btnW = Math.round(40 * d);
     int hostW = host.getWidth();
-    if (hostW <= btnW) return;
+    if (hostW <= btnW) return false;
 
     ViewGroup.LayoutParams lp = bar.getLayoutParams();
     int barW = hostW - btnW;
@@ -108,13 +106,14 @@ final class HideButton {
     View existing = host.findViewWithTag(TAG);
     if (existing != null) {
       existing.setVisibility(View.VISIBLE);
-      return;
+      return true;
     }
     View btn = buildButton(host.getContext(), ims);
     FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(btnW, ViewGroup.LayoutParams.MATCH_PARENT);
     flp.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
     host.addView(btn, flp);
     Hook.log("hide button attached to " + host.getClass().getName());
+    return true;
   }
 
   private static View resolveRoot(InputMethodService ims) {
