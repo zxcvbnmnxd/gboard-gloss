@@ -72,7 +72,10 @@ final class CodeComplete {
   private static boolean englishKeyboard() {
     if (ims == null) return true;
     try {
-      android.view.inputmethod.InputMethodSubtype st = ims.getCurrentInputMethodSubtype();
+      android.view.inputmethod.InputMethodManager imm =
+          (android.view.inputmethod.InputMethodManager) ims.getSystemService(Context.INPUT_METHOD_SERVICE);
+      android.view.inputmethod.InputMethodSubtype st =
+          imm == null ? null : imm.getCurrentInputMethodSubtype();
       if (st == null) return true;
       String tag = st.getLanguageTag();
       if (tag == null) tag = st.getLocale();
