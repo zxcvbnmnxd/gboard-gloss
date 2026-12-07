@@ -75,6 +75,7 @@ final class HideButton {
     if (!Hook.prefs.getBoolean(Prefs.HIDE_BUTTON, true)) return;
     View root = resolveRoot(ims);
     if (root == null) return;
+    watch(root, ims);
     root.post(() -> {
       try {
         ViewGroup bar = findBar(root);
@@ -96,8 +97,9 @@ final class HideButton {
     int hostW = host.getWidth();
     if (hostW <= btnW) return false;
 
+    int offset = Math.round(Hook.prefs.getInt(Prefs.HIDE_BUTTON_OFFSET, 8) * d);
+    int barW = Math.max(btnW, hostW - btnW - offset);
     ViewGroup.LayoutParams lp = bar.getLayoutParams();
-    int barW = hostW - btnW;
     if (lp != null && lp.width != barW) {
       lp.width = barW;
       bar.setLayoutParams(lp);
@@ -105,12 +107,19 @@ final class HideButton {
 
     View existing = host.findViewWithTag(TAG);
     if (existing != null) {
+      ViewGroup.LayoutParams ep = existing.getLayoutParams();
+      if (ep instanceof FrameLayout.LayoutParams
+          && ((FrameLayout.LayoutParams) ep).rightMargin != offset) {
+        ((FrameLayout.LayoutParams) ep).rightMargin = offset;
+        existing.setLayoutParams(ep);
+      }
       existing.setVisibility(View.VISIBLE);
       return true;
     }
     View btn = buildButton(host.getContext(), ims);
     FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(btnW, ViewGroup.LayoutParams.MATCH_PARENT);
     flp.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
+    flp.rightMargin = offset;
     host.addView(btn, flp);
     Hook.log("hide button attached to " + host.getClass().getName());
     return true;
@@ -126,6 +135,25 @@ final class HideButton {
   }
 
   /** Depth-first search for the access-point strip ViewGroup. */
+  private static View watched;
+  private static long lastWatchCheck;
+
+  /** The strip is rebuilt on keyboard/language switches; re-attach after every layout. */
+  private static void watch(View root, InputMethodService ims) {
+    if (root == watched) return;
+    watched = root;
+    try {
+      root.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - lastWatchCheck < 150) return;
+        lastWatchCheck = now;
+        try { attach(ims); } catch (Throwable ignored) {}
+      });
+    } catch (Throwable t) {
+      Hook.log("hide watch " + t);
+    }
+  }
+
   private static ViewGroup findBar(View root) {
     if (!(root instanceof ViewGroup)) return null;
     ViewGroup g = (ViewGroup) root;

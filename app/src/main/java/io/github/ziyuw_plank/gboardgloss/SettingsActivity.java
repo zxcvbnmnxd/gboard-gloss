@@ -49,6 +49,14 @@ public class SettingsActivity extends Activity {
     bind(R.id.debug, Prefs.DEBUG, false);
     bind(R.id.period_commit, Prefs.PERIOD_COMMIT, true);
     bind(R.id.hide_button, Prefs.HIDE_BUTTON, true);
+    Slider ho = findViewById(R.id.hide_offset);
+    ho.setValue(sp.getInt(Prefs.HIDE_BUTTON_OFFSET, 8));
+    TextView hoLabel = findViewById(R.id.hide_offset_label);
+    hoLabel.setText("收起按钮距右边缘（dp）：" + sp.getInt(Prefs.HIDE_BUTTON_OFFSET, 8));
+    ho.addOnChangeListener((sl, v, u) -> {
+      sp.edit().putInt(Prefs.HIDE_BUTTON_OFFSET, (int) v).apply();
+      hoLabel.setText("收起按钮距右边缘（dp）：" + (int) v);
+    });
     bind(R.id.complete, Prefs.COMPLETE, true);
     bind(R.id.complete_en, Prefs.COMPLETE_EN_ONLY, true);
     findViewById(R.id.pick_apps).setOnClickListener(v ->
