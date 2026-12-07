@@ -50,6 +50,7 @@ public class SettingsActivity extends Activity {
     bind(R.id.period_commit, Prefs.PERIOD_COMMIT, true);
     bind(R.id.hide_button, Prefs.HIDE_BUTTON, true);
     bind(R.id.complete, Prefs.COMPLETE, true);
+    bind(R.id.complete_en, Prefs.COMPLETE_EN_ONLY, true);
     findViewById(R.id.pick_apps).setOnClickListener(v ->
         startActivity(new Intent(this, AppPickerActivity.class)));
     bind(R.id.mt, Prefs.MT, true);

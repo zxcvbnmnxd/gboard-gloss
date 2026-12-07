@@ -11,7 +11,7 @@ import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
-import android.widget.PopupWindow;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -26,7 +26,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Word-level C++ completion drawn in a popup above the IME window.
+ * Word-level C++ completion drawn over the suggestion strip of the IME window.
  *
  * <p>Enabled only for editors picked in settings. The word list is built from NDK libc++
  * headers by {@code tools/gen_cpp_words.py}. Typing reads the text before the cursor through
@@ -38,7 +38,7 @@ final class CodeComplete {
   private static final int LOOKAHEAD = 200;
 
   private static List<String> words;
-  private static PopupWindow popup;
+  private static ViewGroup bar;
   private static LinearLayout row;
   private static InputMethodService ims;
   private static int prefixLen;
@@ -58,9 +58,28 @@ final class CodeComplete {
         + " apps=" + apps(s));
     if (!on) { hide(); return; }
     if (!wanted) { hide(); return; }
+    if (enOnly() && !englishKeyboard()) { hide(); return; }
     loadWords();
     hookIc(s);
     refresh(s.getCurrentInputConnection());
+  }
+
+  /** Optional: only show completions while the active keyboard subtype is English. */
+  private static boolean enOnly() {
+    return Hook.prefs.getBoolean(Prefs.COMPLETE_EN_ONLY, true);
+  }
+
+  private static boolean englishKeyboard() {
+    if (ims == null) return true;
+    try {
+      android.view.inputmethod.InputMethodSubtype st = ims.getCurrentInputMethodSubtype();
+      if (st == null) return true;
+      String tag = st.getLanguageTag();
+      if (tag == null) tag = st.getLocale();
+      return tag != null && tag.toLowerCase(java.util.Locale.ROOT).startsWith("en");
+    } catch (Throwable t) {
+      return true;
+    }
   }
 
   private static Set<String> apps(Context c) {
@@ -120,6 +139,7 @@ final class CodeComplete {
   /** Read the word before the cursor, list matches, and update the strip. */
   static void refresh(InputConnection ic) {
     if (ic == null || !Hook.prefs.getBoolean(Prefs.COMPLETE, true)) { hide(); return; }
+    if (enOnly() && !englishKeyboard()) { hide(); return; }
     String before;
     try {
       CharSequence cs = ic.getTextBeforeCursor(MAX_BEFORE, 0);
@@ -173,8 +193,13 @@ final class CodeComplete {
     View decor;
     try { decor = ims.getWindow().getWindow().getDecorView(); } catch (Throwable t) { return; }
     if (decor == null) return;
+    ViewGroup anchor = findAnchor(decor);
+    if (anchor == null) {
+      if (refreshLogs-- > 0) Hook.log("complete no anchor under decor");
+      return;
+    }
     prefixLen = typed;
-    ensurePopup(decor.getContext());
+    if (bar == null || bar.getParent() != anchor) build(anchor);
     row.removeAllViews();
     int n = Math.min(MAX_SHOWN, hits.size());
     for (int i = 0; i < n; i++) {
@@ -185,51 +210,61 @@ final class CodeComplete {
       }
     }
     if (row.getChildCount() == 0) { hide(); return; }
-    float d = decor.getResources().getDisplayMetrics().density;
-    int x = Math.round(8 * d);
-    int keyboard = decor.getHeight();
-    if (!popup.isShowing()) {
-      popup.showAtLocation(decor, Gravity.BOTTOM | Gravity.END, x, keyboard);
-    } else {
-      popup.update();
-    }
+    bar.setVisibility(View.VISIBLE);
   }
 
   private static void hide() {
-    if (popup != null && popup.isShowing()) {
-      try { popup.dismiss(); } catch (Throwable ignored) {}
+    if (bar != null) {
+      bar.setVisibility(View.GONE);
+      row.removeAllViews();
     }
-    if (row != null) row.removeAllViews();
   }
 
-  /** Panel anchored above the keyboard; a popup can leave the IME window bounds. */
-  private static void ensurePopup(Context ctx) {
-    if (popup != null) return;
+  /** Nearest FrameLayout hosting the input view: DecorView ignores foreign children. */
+  private static ViewGroup findAnchor(View v) {
+    if (!(v instanceof ViewGroup)) return null;
+    ViewGroup g = (ViewGroup) v;
+    for (int i = 0; i < g.getChildCount(); i++) {
+      View c = g.getChildAt(i);
+      if (c.getClass().getName().contains("InputView") && g instanceof FrameLayout) return g;
+      ViewGroup r = findAnchor(c);
+      if (r != null) return r;
+    }
+    return null;
+  }
+
+  private static void build(ViewGroup root) {
+    Context ctx = root.getContext();
     float d = ctx.getResources().getDisplayMetrics().density;
+    int h = Math.round(40 * d);
     boolean night = (ctx.getResources().getConfiguration().uiMode
         & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
 
-    FrameLayout root = new FrameLayout(ctx);
+    FrameLayout wrap = new FrameLayout(ctx);
     GradientDrawable bg = new GradientDrawable();
     bg.setColor(systemColor(ctx, night ? "system_neutral1_800" : "system_neutral1_50",
         night ? 0xFF2B2B2D : 0xFFF2F3F5));
-    bg.setCornerRadius(16 * d);
-    root.setBackground(bg);
-    root.setElevation(10 * d);
+    wrap.setBackground(bg);
 
+    HorizontalScrollView scroll = new HorizontalScrollView(ctx);
+    scroll.setHorizontalScrollBarEnabled(false);
     row = new LinearLayout(ctx);
-    row.setOrientation(LinearLayout.VERTICAL);
-    int pad = Math.round(4 * d);
-    row.setPadding(pad, pad, pad, pad);
-    root.addView(row, new FrameLayout.LayoutParams(
-        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    row.setOrientation(LinearLayout.HORIZONTAL);
+    row.setGravity(Gravity.CENTER_VERTICAL);
+    int pad = Math.round(6 * d);
+    row.setPadding(pad, 0, pad, 0);
+    scroll.addView(row, new FrameLayout.LayoutParams(
+        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    wrap.addView(scroll, new FrameLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-    popup = new PopupWindow(root,
-        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, false);
-    popup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0x00000000));
-    popup.setOutsideTouchable(false);
-    popup.setFocusable(false);
-    popup.setTouchable(true);
+    FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT, h, Gravity.TOP);
+    root.addView(wrap, lp);
+    if (bar != null && bar.getParent() instanceof ViewGroup) {
+      ((ViewGroup) bar.getParent()).removeView(bar);
+    }
+    bar = wrap;
   }
 
   private static View chip(String word) {
@@ -239,21 +274,21 @@ final class CodeComplete {
         & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
     TextView tv = new TextView(ctx);
     tv.setText(word);
-    tv.setTextSize(15);
+    tv.setTextSize(12);
     tv.setSingleLine(true);
-    tv.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+    tv.setGravity(Gravity.CENTER);
     tv.setTextColor(systemColor(ctx, night ? "system_neutral1_50" : "system_neutral1_900",
         night ? 0xFFE3E3E5 : 0xFF1B1B1F));
     GradientDrawable bg = new GradientDrawable();
     bg.setColor(systemColor(ctx, night ? "system_accent1_700" : "system_accent1_100",
         night ? 0xFF3B4A6B : 0xFFD7E3FF));
-    bg.setCornerRadius(10 * d);
+    bg.setCornerRadius(8 * d);
     tv.setBackground(bg);
-    int px = Math.round(14 * d), py = Math.round(7 * d);
+    int px = Math.round(10 * d), py = Math.round(4 * d);
     tv.setPadding(px, py, px, py);
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-    lp.bottomMargin = Math.round(3 * d);
+    lp.rightMargin = Math.round(6 * d);
     tv.setLayoutParams(lp);
     tv.setClickable(true);
     tv.setOnClickListener(v -> commit(word, prefixLen));
