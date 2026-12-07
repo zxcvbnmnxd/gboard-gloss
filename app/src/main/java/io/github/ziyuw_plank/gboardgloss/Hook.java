@@ -217,6 +217,7 @@ public class Hook implements IXposedHookLoadPackage, IXposedHookZygoteInit {
             }
           } catch (Throwable ignored) {}
           PeriodCommit.harvest(decor);
+          PeriodCommit.onInputView(ims);
           HideButton.retry(ims);
           showBanner(ims);
         }
@@ -558,6 +559,7 @@ public class Hook implements IXposedHookLoadPackage, IXposedHookZygoteInit {
       log("bind '" + word + "' → " + v.getTag(R.id.gloss_text));
     }
     PeriodCommit.harvest(v.getRootView());
+    PeriodCommit.onInputView(ims);
     HideButton.retry(ims);
     v.invalidate();
   }
